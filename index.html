@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control Board</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.2s ease}
+img.on{opacity:1}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9AA6C6;font:24px Arial,sans-serif;text-align:center;padding:40px}
+</style></head><body>
+<img id="a" alt=""><img id="b" alt=""><div id="msg">Loading images…</div>
+<script>
+// Settings
+var FOLDERS = ["imágenes", "imagenes"];   // folder name in the repo (with or without accent)
+var SECONDS = 30;                         // time per image
+var RELOAD_LIST_MIN = 10;                 // re-read the folder every 10 min (new images appear on their own)
+var EXT = /\.(png|jpe?g|gif|webp|svg|bmp)$/i;
+
+var host = location.hostname, parts = location.pathname.split("/").filter(Boolean);
+var user = host.split(".")[0];
+var repo = (host.endsWith("github.io") && parts.length) ? parts[0] : host;   // project site: /repo/ ; user site: user.github.io
+if (!parts.length) repo = host;
+var list = [], i = 0, front = document.getElementById("a"), back = document.getElementById("b"), msg = document.getElementById("msg");
+
+function api(folder){ return "https://api.github.com/repos/" + user + "/" + repo + "/contents/" + encodeURIComponent(folder) + "?t=" + Date.now(); }
+
+function loadList(k){
+  k = k || 0;
+  if (k >= FOLDERS.length){ if(!list.length) msg.textContent = "No images found in the 'imágenes' folder."; return; }
+  fetch(api(FOLDERS[k])).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(d){
+    var n = d.filter(function(f){ return f.type === "file" && EXT.test(f.name); })
+             .sort(function(x,y){ return x.name.localeCompare(y.name, undefined, {numeric:true}); })
+             .map(function(f){ return f.download_url; });
+    if (!n.length) throw 0;
+    var first = !list.length; list = n; if (i >= list.length) i = 0;
+    if (first){ msg.style.display = "none"; show(); }
+  }).catch(function(){ loadList(k + 1); });
+}
+
+function show(){
+  if (!list.length) return;
+  back.onload = function(){ back.classList.add("on"); front.classList.remove("on"); var t = front; front = back; back = t; };
+  back.onerror = function(){ i = (i + 1) % list.length; };
+  back.src = list[i] + (list[i].indexOf("?") < 0 ? "?v=" : "&v=") + Math.floor(Date.now() / 60000);
+  i = (i + 1) % list.length;
+}
+
+loadList();
+setInterval(show, SECONDS * 1000);
+setInterval(loadList, RELOAD_LIST_MIN * 60000);
+// full-screen on first click / remote OK button
+document.addEventListener("click", function(){ var e = document.documentElement; (e.requestFullscreen || e.webkitRequestFullscreen || function(){}).call(e); });
+</script></body></html>
